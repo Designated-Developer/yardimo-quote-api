@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Yardimo — Instant Quote (Beta)</title>
+  <style>
+    body{font-family: system-ui, -apple-system, Segoe UI, Roboto, Inter, Arial, sans-serif; background:#0b0f14; color:#eaf2f6; margin:0;}
+    .wrap{max-width:900px; margin:0 auto; padding:24px;}
+    .card{background:#0f1720; border:1px solid #1c2633; border-radius:12px; padding:16px; margin-top:16px;}
+    input, button{font-size:16px}
+    input{width:100%; padding:10px 12px; border-radius:10px; border:1px solid #1c2633; background:#0b0f14; color:#eaf2f6}
+    button{padding:10px 14px; border-radius:10px; border:1px solid #1c2633; background:#1c2633; color:#eaf2f6; cursor:pointer}
+    button.primary{background:#2dd4bf; color:#0b0f14; border-color:#2dd4bf; font-weight:600}
+    .row{display:flex; gap:10px; align-items:center}
+    .row > * {flex:1}
+    .small{opacity:.75; font-size:12px}
+    pre{white-space:pre-wrap; word-break:break-word; background:#0b0f14; border:1px solid #1c2633; padding:12px; border-radius:10px}
+    .grid{display:grid; grid-template-columns:repeat(3,1fr); gap:10px}
+    .tile{background:#0b0f14; border:1px solid #1c2633; border-radius:10px; padding:12px; text-align:center}
+    .tile b{font-size:18px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Yardimo — Instant Quote (Beta)</h1>
+    <p class="small">Type an address. We’ll estimate lawn area & driveway length and compute a price. No paid services needed.</p>
+
+    <div class="card">
+      <div class="row">
+        <input id="addr" placeholder="1600 Amphitheatre Pkwy, Mountain View, CA"/>
+        <button id="btn" class="primary">Get Quote</button>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <input id="base" type="number" step="0.01" value="15" title="Base fee"/>
+        <input id="lawn" type="number" step="0.0001" value="0.008" title="Lawn rate ($/sqft)"/>
+        <input id="drive" type="number" step="0.1" value="0.8" title="Drive rate ($/m)"/>
+        <button id="useMaptiler">Use MapTiler (optional)</button>
+      </div>
+      <p class="small">Tip: Add a MapTiler key in Vercel env vars later for better accuracy.</p>
+    </div>
+
+    <div id="out" class="card" style="display:none">
+      <h3>Result</h3>
+      <div class="grid">
+        <div class="tile"><div class="small">Lawn area</div><b id="o_lawn">—</b><div class="small">sqft</div></div>
+        <div class="tile"><div class="small">Driveway</div><b id="o_drive">—</b><div class="small">meters</div></div>
+        <div class="tile"><div class="small">Total</div><b id="o_total">—</b><div class="small">USD</div></div>
+      </div>
+      <p class="small" id="o_note"></p>
+      <details style="margin-top:8px"><summary>Raw response</summary><pre id="o_raw"></pre></details>
+    </div>
+  </div>
+
+  <script>
+    const btn = document.getElementById('btn');
+    const outBox = document.getElementById('out');
+    const req = () => ({
+      address: document.getElementById('addr').value.trim(),
+      rates: {
+        base_fee: parseFloat(document.getElementById('base').value||0),
+        lawn_rate: parseFloat(document.getElementById('lawn').value||0),
+        drive_rate: parseFloat(document.getElementById('drive').value||0),
+      },
+      addons: []
+    });
+
+    document.getElementById('useMaptiler').addEventListener('click', ()=>{
+      alert('After deploying to Vercel, add MAPTILER_KEY in Project → Settings → Environment Variables to enable satellite analysis.');
+    });
+
+    btn.addEventListener('click', async ()=>{
+      try{
+        const r = await fetch('/api/quote', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(req()) });
+        const j = await r.json();
+        outBox.style.display = 'block';
+        document.getElementById('o_lawn').textContent = j.estimate?.lawn_sqft ?? '—';
+        document.getElementById('o_drive').textContent = j.estimate?.driveway_m ?? '—';
+        document.getElementById('o_total').textContent = j.price?.total ?? '—';
+        document.getElementById('o_note').textContent = j.estimate?.note || '';
+        document.getElementById('o_raw').textContent = JSON.stringify(j, null, 2);
+      }catch(e){
+        outBox.style.display = 'block';
+        document.getElementById('o_raw').textContent = 'Error: '+e;
+      }
+    });
+  </script>
+</body>
+</html>
